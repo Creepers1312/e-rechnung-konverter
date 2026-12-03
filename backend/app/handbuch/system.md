@@ -12,13 +12,13 @@ Der Konverter erzeugt E-Rechnungen nach **EN 16931** aus drei Quellen:
 | SAP ECC | INVOIC02-IDoc (XML) per Upload oder IDoc-Eingangsordner | strukturiert, keine Texterkennung |
 | Manuell | Formular in der Weboberfläche | – |
 
-Ausgabeformate: **ZUGFeRD / Factur-X** (PDF/A-3b mit eingebettetem CII-XML, Profil EN 16931, mit veraPDF geprüft) und **XRechnung 3.0** (CII-XML).
+Ausgabeformate: **ZUGFeRD / Factur-X** (PDF/A-3b mit eingebettetem CII-XML, Profil EN 16931, mit veraPDF geprüft) **XRechnung 3.0** (CII-XML) und **EHF 3 / Peppol BIS Billing 3.0** (UBL-2.1-XML, `app/export/ubl.py`).
 
 Grundsätze der Verarbeitung:
 
 1. **Ein neutrales Rechnungsmodell.** Jede Quelle erzeugt dasselbe Modell, jede Ausgabe liest es. Quellen und Ausgaben kennen sich nicht.
 2. **Summen werden immer berechnet**, nie aus der Quelle übernommen. Aufgedruckte Summen dienen nur zum Abgleich.
-3. **Export nur, wenn gültig.** Vor jedem Export läuft die Prüfung in drei Stufen: Vorprüfung am Formular, XSD-Schema und die offiziellen Schematron-Regeln (EN 16931, bei XRechnung zusätzlich KoSIT). Schlägt eine Stufe fehl, wird nichts freigegeben.
+3. **Export nur, wenn gültig.** Vor jedem Export läuft die Prüfung in drei Stufen: Vorprüfung am Formular, XSD-Schema und die offiziellen Schematron-Regeln (EN 16931, bei XRechnung zusätzlich KoSIT, bei EHF zusätzlich Peppol). Schlägt eine Stufe fehl, wird nichts freigegeben.
 4. **Automatik zuerst, Prüfung danach.** Gültige Eingänge werden ohne Klick umgewandelt; unvollständige landen in „Zu prüfen“, nie stillschweigend im Fehlerordner.
 
 ## Architektur und Dienste
@@ -145,13 +145,16 @@ veraPDF (Java, Version und Prüfsumme in `ocr/install_verapdf.py`) wird beim Bau
 Eine E-Rechnung wird nur erzeugt, wenn alle Stufen bestanden sind – beim Export aus der Oberfläche genauso wie im automatischen Eingang (`app/convert.py`):
 
 1. **Vorprüfung** am Rechnungsmodell (`app/validation.py`): Pflichtfelder, IBAN, Summen gegen den Beleg – dazu die Pflichtangaben nach § 14 Abs. 4 UStG, die die EN 16931 nur als optional führt: Liefer-/Leistungsdatum (`UStG-14-6`) und Straße bzw. Postfach von Käufer und Verkäufer (`UStG-14-1`). Ohne sie wäre die Datei technisch gültig, berechtigte den Kunden aber nicht zum Vorsteuerabzug. Die Meldungen sind deutsch und markieren das betroffene Feld im Formular.
-2. **XSD-Schema** des erzeugten CII-XML (Factur-X, Profil EN 16931).
+2. **XSD-Schema** des erzeugten XML: CII gegen das Factur-X-Schema (Profil EN 16931), UBL (EHF) gegen das OASIS-Schema UBL 2.1 (`app/data/ubl/`). Die Auswahl je Format trifft `app/export/formats.py`.
 3. **Offizielle Schematron-Regeln** (`app/schematron.py`) – dieselben Regeln, die der KoSIT-Validator und die Empfänger anwenden:
 
 | Ausgabe | Regelwerke |
 |---|---|
 | ZUGFeRD / Factur-X | EN 16931 (CEN, CII) |
 | XRechnung | EN 16931 (CEN, CII) + XRechnung (KoSIT, CII) |
+| EHF / Peppol BIS 3 | EN 16931 (CEN, UBL) + Peppol BIS Billing 3.0 (OpenPeppol, UBL) |
+
+**EHF-Besonderheiten.** Peppol verlangt für Verkäufer und Käufer eine elektronische Adresse (EndpointID) mit einem Schema der EAS-Liste; eine E-Mail-Adresse ist nicht zulässig. Quelle ist das Feld „E-Rechnungs-Adresse“ in der Form `Schema:Kennung` (z. B. `0192:987654321`). Ist dort keine Peppol-ID eingetragen, wird sie aus der USt-IdNr. gebildet: `NO…MVA` → `0192` (Organisationsnummer), `DE…` → `9930`. Vorprüfungen: `PEPPOL-ENDPOINT` (fehlt), `PEPPOL-EAS` (Schema unbekannt), `PEPPOL-R003` (Käuferreferenz oder Bestellnummer) und `DE-R-015` (Käuferreferenz, wenn beide Parteien in Deutschland sitzen). Eine Gutschrift (Typ 381) wird als UBL-`CreditNote` erzeugt. Der Versand über einen Peppol-Zugangspunkt ist nicht Teil der App.
 
 4. **Nur ZUGFeRD: PDF/A-3** (`app/pdfa.py`). Das sichtbare PDF – das Original oder ein erzeugtes – wird im PDF-Dienst nach PDF/A-3b umgewandelt, *dann* wird das XML eingebettet, und die **fertige Datei** wird mit veraPDF gegen PDF/A-3b geprüft. Geprüft wird bewusst nach dem Einbetten, weil gerade das Einbetten die Konformität verletzen kann (z. B. digital signierte Originale). Meldungen: `PDFA-<Abschnitt>-<Test>` mit dem Regeltext aus ISO 19005-3. Lässt sich ein Original nicht umwandeln, bleibt als Ausweg die XRechnung.
 
@@ -220,7 +223,7 @@ Alle Werte stehen in `.env` (Vorlage `.env.example`). Firmendaten und Eingangs-E
 | `SESSION_IDLE_MINUTES`, `SESSION_MAX_HOURS` | Sitzungsdauer | `60`, `12` |
 | `HTTP_PORT` | Port der Weboberfläche | `8080` |
 | `IDOC_HOST_DIR`, `PDF_HOST_DIR`, `STAMMDATEN_HOST_DIR` | Eingangsordner auf dem Host | `./data/…` |
-| `IDOC_PROFILE`, `IDOC_INTERVAL` | Startwerte für Format und Abfrageintervall | `zugferd`, `10` |
+| `IDOC_PROFILE`, `IDOC_INTERVAL` | Startwerte für Format (`zugferd`, `xrechnung`, `ehf`) und Abfrageintervall | `zugferd`, `10` |
 | `BACKUP_HOST_DIR`, `BACKUP_TIME`, `BACKUP_KEEP_DAYS` | Sicherungen | `./backups`, `02:30`, `14` |
 | `OCR_LANG`, `OCR_PARALLEL` | Sprachen und parallele Dokumente des PDF-Dienstes (Texterkennung, PDF/A) | `deu+eng`, `2` |
 | `PDFA_CHECK` | ZUGFeRD nach PDF/A-3 umwandeln und mit veraPDF prüfen (`off` nur für Tests) | `on` |

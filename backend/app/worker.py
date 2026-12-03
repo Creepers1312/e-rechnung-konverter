@@ -40,7 +40,7 @@ from . import customer_import, customers, review
 from .convert import NotExportable, convert
 from .db import archive, get_engine, get_setting, put_setting
 from .erp.sap_ecc_idoc import SapEccIdocFolderAdapter
-from .export.cii import Profile
+from .export.formats import Profile
 from .model import Invoice
 from .ocr import text_of_pdf
 from .recognize import recognize_pdf

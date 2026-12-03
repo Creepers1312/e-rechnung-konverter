@@ -10,15 +10,19 @@ official Schematron rules run on the generated XML afterwards (`schematron.py`,
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from decimal import Decimal
 from typing import Literal
 
 from pydantic import BaseModel
 
-from .export.cii import Profile
+from .export.cii import PEPPOL_ID
+from .export.formats import Profile
+from .export.ubl import EAS_CODES, endpoint_from_vat
 from .model import Invoice, compute_totals
 
 Severity = Literal["error", "warning"]
+Report = Callable[[str, str, str], None]
 
 
 class Issue(BaseModel):
@@ -52,6 +56,10 @@ def _needs_postcode(invoice: Invoice, profile: Profile) -> bool:
     # EN 16931 only requires the country; a German address and XRechnung (BR-DE-8/9) need city and
     # postcode. Abroad (e.g. Costa Rica) addresses often have no postcode – the city is enough.
     return invoice.buyer.address.country_code in ("", "DE") or profile == "xrechnung"
+
+
+def _both_german(invoice: Invoice) -> bool:
+    return invoice.seller.address.country_code in ("", "DE") and invoice.buyer.address.country_code in ("", "DE")
 
 
 def required_fields(invoice: Invoice, profile: Profile) -> list[str]:
@@ -92,7 +100,38 @@ def required_fields(invoice: Invoice, profile: Profile) -> list[str]:
             "seller.contact.phone",
             "seller.contact.email",
         ]
+    if profile == "ehf":
+        if not invoice.order_reference.strip() or _both_german(invoice):  # PEPPOL-EN16931-R003 / DE-R-015
+            fields.append("buyer_reference")
+        for who in ("seller", "buyer"):
+            party = getattr(invoice, who)
+            if endpoint_from_vat(party.vat_id) is None:  # otherwise the Peppol ID comes from the VAT ID
+                fields.append(f"{who}.electronic_address")
     return fields
+
+
+def _peppol_endpoint(field: str, who: str, value: str, vat_id: str, err: Report, warn: Report) -> None:
+    """EHF / Peppol: the electronic address must be a Peppol ID ("0192:987654321"), not an e-mail."""
+    explicit = PEPPOL_ID.match(value.strip())
+    if explicit:
+        if explicit.group(1) not in EAS_CODES:
+            err("PEPPOL-EAS", field, f"EHF: Schema „{explicit.group(1)}“ der Peppol-ID des {who} ist unbekannt.")
+        return
+    derived = endpoint_from_vat(vat_id)
+    if derived is None:
+        err(
+            "PEPPOL-ENDPOINT",
+            field,
+            f"EHF: Peppol-ID des {who} fehlt – als „Schema:Kennung“ eintragen, z. B. 0192:987654321 "
+            "(norwegische Organisationsnummer) oder 9930:DE123456789 (deutsche USt-IdNr.).",
+        )
+    elif value.strip():
+        warn(
+            "PEPPOL-ENDPOINT",
+            field,
+            f"EHF: „{value.strip()}“ ist keine Peppol-ID; verwendet wird "
+            f"{derived[0]}:{derived[1]} (aus der USt-IdNr.).",
+        )
 
 
 def validate(invoice: Invoice, profile: Profile, stated: StatedTotals | None = None) -> list[Issue]:
@@ -200,12 +239,27 @@ def validate(invoice: Invoice, profile: Profile, stated: StatedTotals | None = N
             err("XR-EADDR", "buyer.electronic_address", "XRechnung: elektronische Adresse des Käufers (BT-49) fehlt.")
         if not (pay.terms or pay.due_date):
             warn("XR-TERMS", "payment.terms", "XRechnung: Zahlungsbedingungen oder Fälligkeitsdatum angeben.")
+    if profile == "ehf":
+        if not invoice.buyer_reference.strip() and _both_german(invoice):
+            err(
+                "DE-R-015",
+                "buyer_reference",
+                "EHF: Käuferreferenz (BT-10) fehlt – Pflicht, wenn Verkäufer und Käufer in Deutschland sitzen.",
+            )
+        elif not (invoice.buyer_reference.strip() or invoice.order_reference.strip()):
+            err(
+                "PEPPOL-R003",
+                "buyer_reference",
+                "EHF: Käuferreferenz oder Bestellnummer angeben (Peppol verlangt eine der beiden).",
+            )
+        for field, who, party in (("seller", "Verkäufers", s), ("buyer", "Käufers", b)):
+            _peppol_endpoint(f"{field}.electronic_address", who, party.electronic_address, party.vat_id, err, warn)
     for field, value in (
         ("seller.electronic_address", s.electronic_address),
         ("buyer.electronic_address", b.electronic_address),
     ):
-        if value and not EMAIL_RE.match(value):
-            warn("EMAIL", field, f"'{value}' sieht nicht wie eine E-Mail-Adresse aus.")
+        if value and not EMAIL_RE.match(value) and not PEPPOL_ID.match(value.strip()):
+            warn("EMAIL", field, f"'{value}' sieht weder wie eine E-Mail-Adresse noch wie eine Peppol-ID aus.")
 
     if stated and invoice.lines:
         totals = compute_totals(invoice)

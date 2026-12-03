@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { documentUrl, downloadZip, listCompanies, listDocuments } from "./api";
-import type { DocumentFilter, DocumentPage } from "./types";
+import { PROFILE_LABEL } from "./types";
+import type { DocumentFilter, DocumentPage, Profile } from "./types";
 import { describe, download, eur, fmtDateTime } from "./util";
 
 const SOURCE_LABEL: Record<string, string> = { pdf: "PDF", idoc: "SAP-IDoc", manual: "Manuell" };
@@ -102,6 +103,7 @@ export function Archive({ refreshKey }: { refreshKey: number }) {
             <option value="">Alle</option>
             <option value="zugferd">ZUGFeRD</option>
             <option value="xrechnung">XRechnung</option>
+            <option value="ehf">EHF</option>
           </select>
         </label>
         <label className="field">
@@ -164,7 +166,7 @@ export function Archive({ refreshKey }: { refreshKey: number }) {
                   <td>{d.seller_name || "–"}</td>
                   <td>{d.buyer_name}</td>
                   <td className="right">{eur(d.grand_total, d.currency)}</td>
-                  <td>{d.profile === "xrechnung" ? "XRechnung" : "ZUGFeRD"}</td>
+                  <td>{PROFILE_LABEL[d.profile as Profile] ?? d.profile}</td>
                   <td title={d.source_name}>{SOURCE_LABEL[d.source] ?? d.source}</td>
                   <td>{d.created_by || "–"}</td>
                   <td>

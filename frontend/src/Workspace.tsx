@@ -15,6 +15,7 @@ import { InvoiceForm, setPath } from "./InvoiceForm";
 import { type Selection, valueFor } from "./linking";
 import { PdfPreview } from "./PdfPreview";
 import { navigate } from "./router";
+import { PROFILE_LABEL, PROFILES } from "./types";
 import type { Company, FieldLink, Invoice, Issue, Profile, ValidateResponse } from "./types";
 import { showToast } from "./toast";
 import { describe, download, eur } from "./util";
@@ -72,7 +73,10 @@ export function focusField(field: string) {
 export function Workspace({ onChanged }: { onChanged: () => void }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [invoice, setInvoice] = useState<Invoice | null>(null);
-  const [profile, setProfile] = useState<Profile>(() => (stored("erechnung.profile", "zugferd") as Profile));
+  const [profile, setProfile] = useState<Profile>(() => {
+    const p = stored("erechnung.profile", "zugferd") as Profile;
+    return PROFILES.includes(p) ? p : "zugferd";
+  });
   const [check, setCheck] = useState<ValidateResponse | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -309,7 +313,7 @@ export function Workspace({ onChanged }: { onChanged: () => void }) {
         reviewId: loaded.reviewId,
       });
       const base = invoice.number.replace(/[^\w-]/g, "_") || "rechnung";
-      download(res.blob, profile === "xrechnung" ? `${base}_xrechnung.xml` : `${base}_zugferd.pdf`);
+      download(res.blob, profile === "zugferd" ? `${base}_zugferd.pdf` : `${base}_${profile}.xml`);
       onChanged();
       if (openBatchId !== null) {
         const gross = check?.totals.grand_total;
@@ -441,7 +445,7 @@ export function Workspace({ onChanged }: { onChanged: () => void }) {
             </div>
 
             <div className="segmented small" role="radiogroup" aria-label="Format">
-              {(["zugferd", "xrechnung"] as Profile[]).map((p) => (
+              {PROFILES.map((p) => (
                 <button
                   key={p}
                   role="radio"
@@ -452,7 +456,7 @@ export function Workspace({ onChanged }: { onChanged: () => void }) {
                     store("erechnung.profile", p);
                   }}
                 >
-                  {p === "zugferd" ? "ZUGFeRD" : "XRechnung"}
+                  {PROFILE_LABEL[p]}
                 </button>
               ))}
             </div>
@@ -507,7 +511,7 @@ export function Workspace({ onChanged }: { onChanged: () => void }) {
                 onClick={doExport}
                 title={errorIssues.length ? "Erst die Fehler beheben" : ""}
               >
-                {profile === "zugferd" ? "ZUGFeRD erzeugen" : "XRechnung erzeugen"}
+                {PROFILE_LABEL[profile]} erzeugen
               </button>
             </div>
           </div>

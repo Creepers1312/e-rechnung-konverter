@@ -4,7 +4,8 @@ Webapp, die Rechnungen in E-Rechnungen nach EN 16931 umwandelt:
 
 - **PDF-Rechnung → ZUGFeRD / Factur-X** (PDF mit eingebettetem XML, Profil EN 16931)
 - **PDF-Rechnung → XRechnung 3.0** (CII-XML)
-- **SAP ECC (INVOIC02-IDoc) → ZUGFeRD / XRechnung**: Hier gibt es keine Texterkennung, weil die Daten direkt aus SAP kommen.
+- **PDF-Rechnung → EHF 3 / Peppol BIS Billing 3.0** (UBL-XML, z. B. für Kunden in Norwegen)
+- **SAP ECC (INVOIC02-IDoc) → ZUGFeRD / XRechnung / EHF**: Hier gibt es keine Texterkennung, weil die Daten direkt aus SAP kommen.
 
 Ablauf: Datei hochladen → Felder werden regelbasiert erkannt → im Formular prüfen
 und ergänzen → Pflichtfelder und Summen werden laufend geprüft → herunterladen.
@@ -159,7 +160,7 @@ Danach mit dem Admin aus `.env` anmelden (siehe „Anmeldung & Rollen“) und un
 `IDOC_HOST_DIR` änderbar, z. B. eine Netzwerkfreigabe). Der Worker erzeugt die
 E-Rechnung in `outbox/`, verschiebt das IDoc nach `processed/` bzw. bei Fehlern
 nach `error/` (mit `.error.txt` daneben) und archiviert jede Rechnung in der
-Datenbank. Format über `IDOC_PROFILE` (`zugferd` oder `xrechnung`).
+Datenbank. Format über `IDOC_PROFILE` (`zugferd`, `xrechnung` oder `ehf`).
 
 ```bash
 docker compose ps                 # Status aller Dienste
@@ -332,7 +333,9 @@ backend/
   app/erp/                  ERP-Adapter-Schnittstelle + SAP ECC (INVOIC02)
   app/export/cii.py         CII-XML für ZUGFeRD und XRechnung
   app/export/zugferd.py     XML in PDF einbetten (factur-x) + XSD-Prüfung
-  app/schematron.py         Offizielle Prüfung (EN 16931 + XRechnung, Schematron via Saxon)
+  app/export/ubl.py         UBL-XML für EHF / Peppol BIS 3 + XSD-Prüfung (app/data/ubl/)
+  app/export/formats.py     Formate (zugferd, xrechnung, ehf) → Erzeugung und XSD je Syntax
+  app/schematron.py         Offizielle Prüfung (EN 16931 + XRechnung bzw. Peppol, Schematron via Saxon)
   app/data/schematron/      Offizielle Regelwerke als XSLT (Version und Aktualisierung: README dort)
   app/export/pdf_render.py  Einfaches Rechnungs-PDF, wenn kein Quell-PDF existiert
   app/validation.py         Vorprüfung: Pflichtfelder, IBAN, Summen (deutsche Meldungen am Feld)
@@ -383,6 +386,7 @@ scripts/make_sample_pdf.py  Erzeugt samples/beispielrechnung.pdf neu
 - [x] SAP ECC: INVOIC02-IDoc einlesen (Upload + Ordner-Adapter)
 - [x] Docker Compose: getrennte Dienste, Archiv in PostgreSQL, Worker für den IDoc-Eingang
 - [x] Offizielle Prüfung mit den **Schematron-Regeln** von CEN (EN 16931) und KoSIT (XRechnung) vor jeder Freigabe
+- [x] Export **EHF 3 / Peppol BIS Billing 3.0** (UBL 2.1) mit OASIS-XSD und den Peppol-Regeln
 - [x] Echte **PDF/A-3**-Umwandlung (Ghostscript) + Prüfung der fertigen ZUGFeRD-Datei mit veraPDF
 - [ ] Versand der E-Rechnungen (E-Mail / PEPPOL) direkt aus dem Worker
 - [ ] Datenbank-Migrationen (Alembic) vor der ersten Schemaänderung

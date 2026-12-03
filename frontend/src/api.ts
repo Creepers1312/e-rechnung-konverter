@@ -111,11 +111,11 @@ export interface ExportResult {
 }
 
 export async function exportInvoice(invoice: Invoice, profile: Profile, pdf: File | null, source: ExportSource): Promise<ExportResult> {
-  if (profile === "xrechnung") {
+  if (profile === "xrechnung" || profile === "ehf") {
     const qs = new URLSearchParams({ source: source.kind, source_name: source.name });
     if (source.reviewId) qs.set("review_id", String(source.reviewId));
     const res = await check(
-      await apiFetch(`/api/export/xrechnung?${qs}`, {
+      await apiFetch(`/api/export/${profile}?${qs}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(invoice),

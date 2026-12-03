@@ -4,6 +4,7 @@ Der **E-Rechnung Konverter** macht aus Ihren Rechnungen gültige E-Rechnungen na
 
 - **ZUGFeRD / Factur-X**: ein PDF, in das die Rechnungsdaten als XML eingebettet sind. Der Empfänger kann es lesen wie bisher, seine Software liest die Daten automatisch.
 - **XRechnung**: eine reine XML-Datei. Öffentliche Auftraggeber (Behörden, Stadtwerke …) verlangen dieses Format.
+- **EHF**: eine reine XML-Datei im europäischen **Peppol**-Format (Peppol BIS Billing 3.0). In Norwegen ist es das übliche E-Rechnungsformat; viele Firmen in anderen Ländern empfangen es ebenfalls über das Peppol-Netz.
 
 Viele Rechnungen erledigt die App **automatisch**. Sie werden nur gebraucht, wenn etwas fehlt oder unklar ist.
 
@@ -55,12 +56,12 @@ Die App liest die Rechnung und zeigt links das **Original** und rechts die **erk
 
 ![Erkannte Daten prüfen](img/umwandeln-pruefen.png)
 
-3. Wählen Sie oben das Format: **ZUGFeRD** (Standard) oder **XRechnung** (für Behörden).
+3. Wählen Sie oben das Format: **ZUGFeRD** (Standard), **XRechnung** (für Behörden) oder **EHF** (Peppol, z. B. für Kunden in Norwegen).
 4. Prüfen Sie die Felder. Felder mit einem roten **\*** sind Pflicht – für das gewählte Format und nach deutschem Steuerrecht (§ 14 UStG: dazu gehören auch das **Liefer-/Leistungsdatum** und die **Straße** von Käufer und Verkäufer). Wurde am Tag der Rechnung geliefert, übernimmt **„= Rechnungsdatum“** das Datum mit einem Klick. Die Markierung passt sich an: XRechnung verlangt mehr als ZUGFeRD (z. B. Leitweg-ID und E-Rechnungs-Adressen), und bei Reverse Charge oder innergemeinschaftlicher Lieferung wird zusätzlich die USt-IdNr. des Käufers zur Pflicht. Oben steht laufend, ob die Rechnung vollständig ist:
    - **✓ Bereit** – alles in Ordnung.
    - **„n Fehler“** – im roten Kasten steht, was fehlt. **„→ zum Feld“** springt direkt zur Stelle.
-   - Meldungen mit **„Offizielle Prüfung …“** stammen aus den amtlichen Regeln für E-Rechnungen (EN 16931, bei XRechnung zusätzlich die deutschen XRechnung-Regeln). Diese Prüfung läuft, sobald alle Pflichtfelder ausgefüllt sind. Eine Rechnung, die sie nicht besteht, würde der Empfänger ablehnen, deshalb lässt sie sich erst nach der Korrektur erzeugen. Wenn Sie die Meldung nicht zuordnen können, wenden Sie sich mit der Regelnummer (z. B. `BR-CO-26`) an Ihren Administrator.
-5. Klicken Sie auf **„ZUGFeRD erzeugen“** bzw. **„XRechnung erzeugen“**. Die Datei wird heruntergeladen und im Archiv gespeichert.
+   - Meldungen mit **„Offizielle Prüfung …“** stammen aus den amtlichen Regeln für E-Rechnungen (EN 16931, bei XRechnung zusätzlich die deutschen XRechnung-Regeln, bei EHF die Peppol-Regeln). Diese Prüfung läuft, sobald alle Pflichtfelder ausgefüllt sind. Eine Rechnung, die sie nicht besteht, würde der Empfänger ablehnen, deshalb lässt sie sich erst nach der Korrektur erzeugen. Wenn Sie die Meldung nicht zuordnen können, wenden Sie sich mit der Regelnummer (z. B. `BR-CO-26`) an Ihren Administrator.
+5. Klicken Sie auf **„ZUGFeRD erzeugen“**, **„XRechnung erzeugen“** bzw. **„EHF erzeugen“**. Die Datei wird heruntergeladen und im Archiv gespeichert.
 
 **Gut zu wissen**
 
@@ -141,11 +142,14 @@ Bei ungewöhnlichen Briefbögen oder schlechten Scans findet die Erkennung den K
 **Eine gespeicherte Feldzuordnung ist falsch.**
 Ordnen Sie das Feld einfach neu zu – die alte Zuordnung wird ersetzt. Ein Administrator kann Zuordnungen unter **Verwaltung → Firmen** auch löschen.
 
-**Wann ZUGFeRD, wann XRechnung?**
-Für Unternehmen genügt in der Regel ZUGFeRD. Öffentliche Auftraggeber verlangen meist XRechnung und eine **Leitweg-ID**.
+**Wann ZUGFeRD, wann XRechnung, wann EHF?**
+Für Unternehmen genügt in der Regel ZUGFeRD. Öffentliche Auftraggeber verlangen meist XRechnung und eine **Leitweg-ID**. Kunden, die über das **Peppol-Netz** empfangen – vor allem in Norwegen –, verlangen EHF.
 
 **Was bedeutet „E-Rechnungs-Adresse“?**
-Die E-Mail-Adresse, an die der Käufer E-Rechnungen empfangen möchte. Sie ist Pflicht für XRechnung.
+Die Adresse, an die der Käufer E-Rechnungen empfangen möchte. Für XRechnung ist sie Pflicht, meist eine E-Mail-Adresse. Für **EHF** braucht es stattdessen eine **Peppol-ID** in der Form `Schema:Kennung`, zum Beispiel `0192:987654321` (norwegische Organisationsnummer) oder `9930:DE123456789` (deutsche USt-IdNr.). Fehlt sie, bildet die App sie aus der USt-IdNr., wenn das möglich ist: Norwegen `NO…MVA` → `0192:…`, Deutschland `DE…` → `9930:DE…`. Die Peppol-ID Ihres Kunden steht im Peppol-Verzeichnis oder Sie erfragen sie beim Kunden.
+
+**Was braucht EHF zusätzlich?**
+Eine **Käuferreferenz oder Bestellnummer**; eine der beiden genügt. Sitzen Käufer und Verkäufer beide in Deutschland, ist die Käuferreferenz Pflicht. Die erzeugte Datei schicken Sie über Ihren Peppol-Zugangspunkt (Access Point). Die App erzeugt und prüft die Datei, sie verschickt sie nicht.
 
 **Ich habe aus Versehen eine falsche Rechnung erzeugt.**
 Erzeugen Sie die korrigierte Rechnung neu. Für eine bereits verschickte Rechnung gilt das übliche Vorgehen (Storno/Gutschrift) – bitte mit der Buchhaltung abstimmen.

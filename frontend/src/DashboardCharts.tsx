@@ -11,6 +11,7 @@ const ORIGIN: Series[] = [
 const PROFILES: Series[] = [
   { key: "zugferd", label: "ZUGFeRD", color: "var(--series-1)" },
   { key: "xrechnung", label: "XRechnung", color: "var(--series-2)" },
+  { key: "ehf", label: "EHF", color: "var(--series-3)" },
 ];
 const SOURCES: Series[] = [
   { key: "idoc", label: "SAP-IDoc", color: "var(--series-1)" },

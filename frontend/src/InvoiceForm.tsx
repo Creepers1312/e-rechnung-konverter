@@ -1,6 +1,7 @@
 import { BuyerLookup } from "./BuyerLookup";
 import { CountrySelect } from "./CountrySelect";
 import { eur } from "./util";
+import { PROFILE_LABEL } from "./types";
 import type { Invoice, Issue, LineItem, Party, Profile, StatedTotals, Totals, VatCategory } from "./types";
 
 export type Update = (path: string, value: unknown) => void;
@@ -105,7 +106,10 @@ export function PartyFields({ prefix, party, update, issues, seller, required = 
       />
       {f("USt-IdNr.", "vat_id", party.vat_id)}
       {seller && f("Steuernummer", "tax_number", party.tax_number)}
-      {f("E-Rechnungs-Adresse (E-Mail)", "electronic_address", party.electronic_address, { type: "email", wide: true })}
+      {f("E-Rechnungs-Adresse (E-Mail oder Peppol-ID)", "electronic_address", party.electronic_address, {
+        wide: true,
+        placeholder: "rechnung@firma.de oder 0192:987654321",
+      })}
       {seller && f("Kontakt Name", "contact.name", party.contact.name)}
       {seller && f("Kontakt Telefon", "contact.phone", party.contact.phone)}
       {seller && f("Kontakt E-Mail", "contact.email", party.contact.email, { type: "email" })}
@@ -317,7 +321,7 @@ export function InvoiceForm({
     <div className="form">
       {required.length > 0 && (
         <p className="required-legend">
-          <RequiredMark on /> = Pflichtangabe für {profile === "xrechnung" ? "XRechnung" : "ZUGFeRD"}
+          <RequiredMark on /> = Pflichtangabe für {PROFILE_LABEL[profile]}
         </p>
       )}
       <section>

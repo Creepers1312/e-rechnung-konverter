@@ -34,7 +34,7 @@ from sqlalchemy import (
 from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
-from .export.cii import Profile
+from .export.formats import Profile
 from .model import Invoice, compute_totals
 
 DEFAULT_URL = "sqlite:///./erechnung.db"
@@ -51,7 +51,7 @@ class Document(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC), index=True)
     source: Mapped[str] = mapped_column(String(20))  # "pdf" | "idoc" | "manual"
     source_name: Mapped[str] = mapped_column(String(255), default="")
-    profile: Mapped[str] = mapped_column(String(20))  # "zugferd" | "xrechnung"
+    profile: Mapped[str] = mapped_column(String(20))  # "zugferd" | "xrechnung" | "ehf"
     invoice_number: Mapped[str] = mapped_column(String(100), index=True)
     seller_name: Mapped[str] = mapped_column(String(255), default="", index=True)  # own company (issuer)
     buyer_name: Mapped[str] = mapped_column(String(255), default="")

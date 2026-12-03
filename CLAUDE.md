@@ -1,7 +1,7 @@
 # CLAUDE.md — Project guide
 
 Web app that converts invoices (PDF, SAP ECC IDocs) into EN 16931 e-invoices
-(ZUGFeRD / Factur-X and XRechnung). User-facing text is **German**; code,
+(ZUGFeRD / Factur-X, XRechnung and EHF = Peppol BIS Billing 3.0). User-facing text is **German**; code,
 comments and identifiers are English.
 
 ## Stack (do not deviate without asking)
@@ -54,14 +54,18 @@ comments and identifiers are English.
 8. **Export only when valid**: `convert.convert` runs the pre-check
    (`validation.py`), then `convert.check_xml` = XSD + the official Schematron
    rules (`app/schematron.py`: EN 16931, plus KoSIT XRechnung for XRechnung;
-   vendored XSLT in `app/data/schematron/`). Any error → `NotExportable` (422 in
+   vendored XSLT in `app/data/schematron/`). Formats live in `export/formats.py`
+   (`Profile`, `build_xml`, `check_xsd`): zugferd/xrechnung = CII (`export/cii.py`),
+   ehf = UBL 2.1 (`export/ubl.py`, OASIS XSD in `app/data/ubl/`, rules EN 16931 UBL
+   + Peppol BIS 3). Peppol needs an EndpointID with an EAS scheme – `electronic_address`
+   as "0192:…" or derived from a NO/DE VAT ID; never an e-mail. Any error → `NotExportable` (422 in
    the API, review item in the worker); if Schematron cannot run, it fails closed.
    Saxon runs in a helper process – never call `saxonche` from a request thread.
    ZUGFeRD additionally: PDF → PDF/A-3b (ocr `/pdfa`) → embed XML → veraPDF
    (`/verify`) on the finished file (`app/pdfa.py`); active whenever `OCR_URL` is
    set (`PDFA_CHECK=off` disables), fails closed when the service is down.
-   After any change in `export/cii.py` run `tests/test_schematron.py`; CII element
-   order follows the XSD. When the official rules catch something new, also add a
+   After any change in `export/cii.py` run `tests/test_schematron.py` (for
+   `export/ubl.py`: `tests/test_ehf.py`); element order follows the XSD. When the official rules catch something new, also add a
    German pre-check with a `field` in `validation.py` so the form can mark it.
    Mandatory fields ("*" in the form) come from `validation.required_fields`
    (returned by `/api/validate`); a new "field empty" error there must be added

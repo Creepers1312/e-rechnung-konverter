@@ -29,7 +29,7 @@ from .convert import EInvoice, NotExportable, check_xml, convert
 from .db import Document, ReviewItem, User, archive, audit, get_engine, get_session, get_setting, search_documents
 from .docs import router as docs_router
 from .erp.sap_ecc_idoc import parse_invoic02, pick_company
-from .export.cii import Profile, build_cii
+from .export.formats import Profile, build_xml
 from .extraction.rules import ExtractionResult
 from .model import Invoice, Party, Totals, compute_totals
 from .ocr import text_of_pdf
@@ -262,7 +262,7 @@ def search_customers(
 def validate_invoice(req: ValidateRequest, _: User = Depends(current_user)) -> ValidateResponse:
     issues = validate(req.invoice, req.profile, req.stated_totals)
     if not any(i.severity == "error" for i in issues):  # official rules only make sense on a complete invoice
-        issues += check_xml(build_cii(req.invoice, req.profile), req.profile)
+        issues += check_xml(build_xml(req.invoice, req.profile), req.profile)
     return ValidateResponse(
         totals=compute_totals(req.invoice), issues=issues, required=required_fields(req.invoice, req.profile)
     )
@@ -278,6 +278,19 @@ def export_xrechnung(
     session: Session = Depends(get_session),
 ) -> Response:
     return _convert_and_archive(session, user, invoice, "xrechnung", None, source, source_name, review_id)
+
+
+@app.post("/api/export/ehf")
+def export_ehf(
+    invoice: Invoice,
+    source: str = Query("manual", max_length=20),
+    source_name: str = Query("", max_length=255),
+    review_id: int | None = Query(None, description="Prüfeintrag, der damit erledigt ist"),
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+) -> Response:
+    """EHF 3 / Peppol BIS Billing 3.0 (UBL 2.1 XML)."""
+    return _convert_and_archive(session, user, invoice, "ehf", None, source, source_name, review_id)
 
 
 @app.post("/api/export/zugferd")
@@ -304,7 +317,7 @@ def documents(
     q: str = Query("", max_length=100, description="Rechnungsnummer oder Käufer"),
     date_from: date | None = None,
     date_to: date | None = None,
-    profile: Literal["zugferd", "xrechnung"] | None = None,
+    profile: Profile | None = None,
     source: Literal["pdf", "idoc", "manual"] | None = None,
     seller: str | None = Query(None, max_length=255, description="eigene Firma (Name)"),
     offset: int = Query(0, ge=0),

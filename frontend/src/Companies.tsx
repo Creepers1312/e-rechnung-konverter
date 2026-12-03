@@ -185,7 +185,10 @@ function CompanyDialog({
             <div className="grid">
               {f("USt-IdNr.", "seller.vat_id", s.vat_id, { placeholder: "DE123456789" })}
               {f("Steuernummer (falls keine USt-IdNr.)", "seller.tax_number", s.tax_number)}
-              {f("E-Rechnungs-Adresse (E-Mail)", "seller.electronic_address", s.electronic_address, { type: "email", wide: true })}
+              {f("E-Rechnungs-Adresse (E-Mail oder Peppol-ID)", "seller.electronic_address", s.electronic_address, {
+                wide: true,
+                placeholder: "rechnung@firma.de oder 9930:DE123456789",
+              })}
             </div>
           </fieldset>
           <fieldset>
