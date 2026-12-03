@@ -40,9 +40,9 @@ comments and identifiers are English.
    both the API and the IDoc worker.
 7. **Deployment is Docker Compose** (`compose.yaml`): frontend (nginx, only
    published port), backend, worker (same image, `python -m app.worker`), db
-   (PostgreSQL), backup (`backup/backup.sh`, pg_dump), ocr (`ocr/`, PDF service:
+   (PostgreSQL), ocr (`ocr/`, PDF service:
    OCRmyPDF OCR, PDF/A-3 conversion via Ghostscript, veraPDF check).
-   Network `data` is internal: worker, db, backup and ocr have no internet. The
+   Network `data` is internal: worker, db and ocr have no internet. The
    IDoc, PDF and customer-master (`stammdaten`) inbox folders are mounted into worker (processing) and backend
    (admin status/retry).
    `deploy.sh` installs/updates (and installs the Checkmk local check
@@ -107,6 +107,15 @@ comments and identifiers are English.
     printed country names and foreign buyer addresses. `.gitignore` ignores only
     the runtime folders `/data/` and `/backend/data/` – keep `backend/app/data/`
     in git.
+
+15. **Backups are in-app** (`app/backups.py`, `app/backups_api.py`, Verwaltung →
+    Sicherung): ZIP of all tables (`tables/*.jsonl` + `blobs/`), written to
+    `BACKUP_DIR`; the worker runs the daily schedule (`run_scheduled`).
+    Restore is per part (documents, review, customers, companies, users,
+    settings), "all" or picked records, with a dry-run preview, in one
+    transaction, after an automatic backup of the current state; `audit_log`
+    is never restored. A **new table must be added to `TABLES` and to a
+    restore part** (or explicitly excluded) – `tests/test_backups.py` covers it.
 
 ## Commands
 

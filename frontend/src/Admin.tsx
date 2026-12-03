@@ -1,3 +1,4 @@
+import { Backups } from "./Backups";
 import { Companies } from "./Companies";
 import { CustomerMaster } from "./CustomerMaster";
 import { useEffect, useState } from "react";
@@ -24,7 +25,7 @@ function fmt(date: string | null): string {
   return date ? new Date(date).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }) : "–";
 }
 
-type Tab = "users" | "firmen" | "idoc" | "kunden" | "settings" | "audit";
+type Tab = "users" | "firmen" | "idoc" | "kunden" | "settings" | "backup" | "audit";
 
 export function Admin({ me }: { me: CurrentUser }) {
   const [tab, setTab] = useState<Tab>("users");
@@ -37,6 +38,7 @@ export function Admin({ me }: { me: CurrentUser }) {
           ["idoc", "Eingänge & Automatik"],
           ["kunden", "Kundenstamm (SAP)"],
           ["settings", "Einstellungen & Konnektoren"],
+          ["backup", "Sicherung"],
           ["audit", "Protokoll"],
         ] as [Tab, string][]).map(
           ([id, label]) => (
@@ -51,6 +53,7 @@ export function Admin({ me }: { me: CurrentUser }) {
       {tab === "idoc" && <InboxPanel />}
       {tab === "kunden" && <CustomerMaster />}
       {tab === "settings" && <SettingsPanel />}
+      {tab === "backup" && <Backups />}
       {tab === "audit" && <Audit />}
     </div>
   );

@@ -72,7 +72,9 @@ und ergänzen → Pflichtfelder und Summen werden laufend geprüft → herunterl
   brutto) mit Abgleich gegen das PDF; neben der PDF-Vorschau als kompakte Karten.
 - **SAP-Eingang (Admin):** Status des Workers, Dateien je Ordner, fehlgeschlagene IDocs
   mit Fehlergrund und „Erneut verarbeiten“.
-- **Automatische Datenbank-Backups** (siehe „Backup & Wiederherstellung“).
+- **Sicherungen in der App** (Verwaltung → Sicherung): täglich automatisch, von Hand,
+  Download/Upload und **gezielte Wiederherstellung** einzelner Rechnungen, Kunden,
+  Firmen, Benutzer oder Einstellungen mit Vorschau (siehe „Backup & Wiederherstellung“).
 
 > Rechtlicher Hinweis: Eine E-Rechnung muss vom **Rechnungssteller** ausgestellt
 > werden. Die App ist dafür gedacht, die *eigenen* Rechnungen umzuwandeln.
@@ -140,7 +142,6 @@ Jeder Teil läuft in einem eigenen Container:
 | `backend` | FastAPI (Erkennung, Prüfung, Export) | nein |
 | `worker` | überwacht SAP-IDoc- und PDF-Eingangsordner, wandelt automatisch um | nein, ohne Internet |
 | `db` | PostgreSQL: Archiv aller erzeugten E-Rechnungen | nein |
-| `backup` | tägliche Datenbanksicherung (`pg_dump`) nach `./backups` | nein, ohne Internet |
 | `ocr` | Texterkennung für gescannte PDFs (OCRmyPDF/Tesseract) | nein, ohne Internet |
 
 Netzwerke: `web` (frontend ↔ backend) und `data` (backend, worker, db; intern,
@@ -208,23 +209,30 @@ nur noch Startwerte.
 
 ## Backup & Wiederherstellung
 
-Der Dienst `backup` sichert die Datenbank beim Start (falls es für heute noch keine
-Sicherung gibt) und danach täglich ab `BACKUP_TIME` (UTC) nach `BACKUP_HOST_DIR`
-(Standard `./backups`). Sicherungen älter als `BACKUP_KEEP_DAYS` Tage werden gelöscht.
-Der Container gilt als „unhealthy“, wenn die neueste Sicherung älter als 26 Stunden ist.
+Sicherungen laufen in der App selbst (**Verwaltung → Sicherung**, nur Administratoren).
+Der Worker legt täglich ab der eingestellten Uhrzeit (Standard 02:30, Zeitzone
+`APP_TIMEZONE`) eine Sicherung in `BACKUP_HOST_DIR` (Standard `./backups`) an und behält
+die neuesten *n* automatischen (Standard 14). Von Hand angelegte und hochgeladene
+Sicherungen werden nie automatisch gelöscht.
+
+Eine Sicherung ist eine ZIP-Datei `erechnung_JJJJ-MM-TT_HH-MM-SS_<art>.zip` mit allen
+Tabellen (Rechnungen samt PDF/XML, Prüfliste, Kunden, Firmen und Feldverknüpfungen,
+Benutzer, Einstellungen, Protokoll). Sitzungen werden nicht gesichert.
+
+**Wiederherstellen** – in der Verwaltung: „Wiederherstellen …“ an einer Sicherung, dann
+je Bereich *alles* oder *auswählen* (z. B. einzelne Rechnungen oder ein Zeitraum,
+einzelne Kunden, Firmen, Benutzer), **Vorschau** ansehen und bestätigen. Vor jeder
+Wiederherstellung wird der aktuelle Stand automatisch gesichert; das Protokoll wird nie
+überschrieben. Auf der Kommandozeile:
 
 ```bash
-docker compose exec backup /bin/sh /backup.sh now   # sofort sichern
-ls backups/                                         # erechnung-JJJJ-MM-TT_HHMMSS.dump
+docker compose exec backend python -m app.backups create "Notiz"   # sofort sichern
+docker compose exec backend python -m app.backups list
+docker compose exec backend python -m app.backups restore <datei>.zip   # alles
 ```
 
-**Wiederherstellen** (überschreibt die aktuelle Datenbank):
-
-```bash
-docker compose stop backend worker
-docker compose exec backup pg_restore --clean --if-exists --no-owner -d erechnung /backups/<datei>.dump
-docker compose start backend worker
-```
+Alte `pg_dump`-Dateien (`erechnung-*.dump`, bis Version 0.4) bleiben im Ordner und lassen
+sich weiter mit `pg_restore` in den `db`-Container einspielen.
 
 ### Überwachung mit Checkmk
 
@@ -356,14 +364,14 @@ backend/
   app/companies_api.py      Eigene Firmen, Wörter mit Position (PDF-Vorschau), Feldverknüpfungen
   app/review.py             Prüfliste „Zu prüfen“
   app/worker.py             SAP-IDoc- und PDF-Eingang -> E-Rechnungen oder Prüfliste
+  app/backups.py            Sicherungen: anlegen, Zeitplan, gezielte Wiederherstellung
   app/manage.py             Kommandozeile: Admin anlegen, Passwort zurücksetzen
   app/main.py               FastAPI-Endpunkte (Umwandeln, Archiv)
 frontend/                   React + Vite + TypeScript (Start, Zu prüfen, Umwandeln, Archiv, Verwaltung)
 ocr/                        PDF-Dienst (FastAPI): OCR (OCRmyPDF/Tesseract), PDF/A-3 (Ghostscript), veraPDF
-compose.yaml                frontend, backend, worker, db, backup
+compose.yaml                frontend, backend, worker, db, ocr
 deploy.sh                   Installation & Update (Docker-Check, .env, Ordner, Start, Prüfung)
 deploy/                     Overlays: compose.https.yaml (Caddy), compose.proxy.yaml (vorhandener Proxy)
-backup/backup.sh            Sicherungsskript des backup-Dienstes
 monitoring/checkmk/         Checkmk Local Check (App, Container, Backup, Eingang)
 samples/                    Beispiel-PDF und Beispiel-IDoc
 scripts/make_sample_pdf.py  Erzeugt samples/beispielrechnung.pdf neu

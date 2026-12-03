@@ -76,6 +76,17 @@ DESCRIPTIONS: dict[str, str] = {
     "update_user": "Benutzer ändern: Rolle, sperren/entsperren, Passwort zurücksetzen.",
     "read_settings": "Einstellungen lesen: Firmendaten, IDoc-/PDF-Eingang, Kundenstamm-Import.",
     "write_settings": "Einstellungen speichern (wird protokolliert).",
+    "list_backups": "Sicherungen auflisten, mit Zeitplan und Ergebnis der letzten automatischen Sicherung.",
+    "backup_config": "Zeitplan der täglichen Sicherung speichern (Uhrzeit, Anzahl aufbewahrter Sicherungen).",
+    "create_backup": "Sicherung sofort anlegen (mit Notiz).",
+    "upload_backup": "Sicherungsdatei hochladen, z. B. vom alten Server (wird geprüft).",
+    "download_backup": "Sicherungsdatei herunterladen.",
+    "backup_contents": "Inhalt einer Sicherung: Archiv, Prüfliste, Käufer, Firmen, Benutzer, Einstellungen.",
+    "restore_backup": (
+        "Aus einer Sicherung wiederherstellen – alles oder ausgewählte Datensätze; mit `dry_run` nur Vorschau. "
+        "Vorher wird der aktuelle Stand automatisch gesichert."
+    ),
+    "delete_backup": "Sicherung löschen.",
     "inbox_status": "Status des Workers und der Eingangsordner, fehlgeschlagene Dateien.",
     "inbox_retry": "Fehlgeschlagene Datei erneut in den Eingang legen.",
     "list_customers": "Kundenstamm/Adressbuch mit Filter „ohne E-Rechnungs-Adresse“.",

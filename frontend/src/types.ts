@@ -378,3 +378,80 @@ export interface FieldLink extends FieldLinkIn {
   label: string;
   updated_by: string;
 }
+
+// --- backups (Verwaltung → Sicherung) ---
+export interface BackupConfig {
+  enabled: boolean;
+  time: string; // "HH:MM", local time
+  keep: number; // automatic backups to keep
+}
+
+export interface BackupInfo {
+  filename: string;
+  kind: "auto" | "manual" | "upload" | string;
+  created_at: string;
+  note: string;
+  size: number;
+  version: string;
+  tables: Record<string, number>;
+  error: string;
+}
+
+export interface BackupStatus {
+  config: BackupConfig;
+  timezone: string;
+  directory: string;
+  last_auto: { at: string; ok: boolean; file?: string; error?: string } | null;
+  backups: BackupInfo[];
+}
+
+export type BackupPart = "documents" | "review" | "customers" | "companies" | "users" | "settings";
+
+export interface BackupContents {
+  filename: string;
+  created_at: string;
+  kind: string;
+  note: string;
+  version: string;
+  documents: { id: number; created_at: string; invoice_number: string; buyer_name: string; seller_name: string; profile: string; grand_total: string | null; currency: string }[];
+  review: { id: number; created_at: string; status: string; invoice_number: string; buyer_name: string; source_name: string }[];
+  customers: { key: string; name: string; erp_id: string; city: string; source: string }[];
+  companies: { id: string; name: string; vat_id: string; field_links: number }[];
+  users: { username: string; role: string; active: boolean }[];
+  settings: { key: string; label: string }[];
+  audit_entries: number;
+}
+
+export interface RestoreSelection {
+  documents?: number[] | null;
+  review?: number[] | null;
+  customers?: string[] | null;
+  companies?: string[] | null;
+  users?: string[] | null;
+  settings?: string[] | null;
+  keep_passwords: boolean;
+}
+
+export interface RestoreRequest {
+  parts: BackupPart[];
+  select: RestoreSelection;
+  date_from?: string | null;
+  date_to?: string | null;
+  dry_run: boolean;
+}
+
+export interface PartPlan {
+  replaced: number;
+  added: number;
+  removed: number;
+  unchanged: number;
+  records: string[];
+}
+
+export interface RestorePlan {
+  filename: string;
+  parts: Record<string, PartPlan>;
+  warnings: string[];
+  dry_run: boolean;
+  pre_backup: string;
+}
