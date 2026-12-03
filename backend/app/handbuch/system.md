@@ -32,7 +32,6 @@ Die Anwendung läuft als Docker-Compose-Stack. Jeder Dienst hat einen eigenen Co
 | `worker` | überwacht die Eingangsordner, wandelt automatisch um, importiert den Kundenstamm | data | nein, ohne Internet |
 | `db` | PostgreSQL: Archiv, Benutzer, Einstellungen, Protokoll | data | nein, ohne Internet |
 | `ocr` | PDF-Dienst: Texterkennung für Scans (OCRmyPDF/Tesseract, Deutsch + Englisch), PDF/A-3-Umwandlung (Ghostscript) und PDF/A-Prüfung (veraPDF) | data | nein, ohne Internet |
-| `backup` | tägliche Datenbanksicherung (`pg_dump`) | data | nein, ohne Internet |
 
 ```
  Browser ──HTTPS──▶ [Reverse-Proxy] ──▶ frontend (nginx) ──/api──▶ backend ──┬──▶ db (PostgreSQL)
@@ -42,7 +41,7 @@ Die Anwendung läuft als Docker-Compose-Stack. Jeder Dienst hat einen eigenen Co
  SAP-Query ──CSV─────▶ data/stammdaten ─┘
 ```
 
-- Das Netz `data` ist **intern**: Worker, Datenbank, OCR und Backup haben keinen Internetzugang. Rechnungsdaten verlassen den Server nicht.
+- Das Netz `data` ist **intern**: Worker, Datenbank und OCR haben keinen Internetzugang. Rechnungsdaten verlassen den Server nicht.
 - Alle Namen (Container, Netze, Volumes, Images) hängen an `COMPOSE_PROJECT_NAME`; mehrere Stacks können auf einem Host laufen.
 - `backend` und `worker` laufen als UID 10001 ohne Root-Rechte.
 
@@ -207,7 +206,7 @@ Fehlende Spalten älterer Versionen werden beim Start ergänzt. Ohne `DATABASE_U
 - Sitzungen: HttpOnly-/SameSite=Strict-Cookie, Abmeldung nach `SESSION_IDLE_MINUTES` Inaktivität, spätestens nach `SESSION_MAX_HOURS`. Sperren eines Benutzers beendet seine Sitzungen sofort.
 - CSRF-Schutz über den Pflicht-Header `X-Requested-With: erechnung` bei schreibenden Anfragen.
 - Im Internet nur hinter HTTPS betreiben und `COOKIE_SECURE=true` setzen.
-- Datenbank, Worker, OCR und Backup haben keinen Internetzugang.
+- Datenbank, Worker und OCR haben keinen Internetzugang.
 
 ## Konfiguration
 
@@ -224,7 +223,9 @@ Alle Werte stehen in `.env` (Vorlage `.env.example`). Firmendaten und Eingangs-E
 | `HTTP_PORT` | Port der Weboberfläche | `8080` |
 | `IDOC_HOST_DIR`, `PDF_HOST_DIR`, `STAMMDATEN_HOST_DIR` | Eingangsordner auf dem Host | `./data/…` |
 | `IDOC_PROFILE`, `IDOC_INTERVAL` | Startwerte für Format (`zugferd`, `xrechnung`, `ehf`) und Abfrageintervall | `zugferd`, `10` |
-| `BACKUP_HOST_DIR`, `BACKUP_TIME`, `BACKUP_KEEP_DAYS` | Sicherungen | `./backups`, `02:30`, `14` |
+| `BACKUP_HOST_DIR` | Ordner der Sicherungen auf dem Host | `./backups` |
+| `BACKUP_TIME`, `BACKUP_KEEP_DAYS` | Startwerte für Uhrzeit und Anzahl der täglichen Sicherungen (danach Verwaltung → Sicherung) | `02:30`, `14` |
+| `APP_TIMEZONE` | Zeitzone für Zeitplan und Dateinamen der Sicherungen | `Europe/Berlin` |
 | `OCR_LANG`, `OCR_PARALLEL` | Sprachen und parallele Dokumente des PDF-Dienstes (Texterkennung, PDF/A) | `deu+eng`, `2` |
 | `PDFA_CHECK` | ZUGFeRD nach PDF/A-3 umwandeln und mit veraPDF prüfen (`off` nur für Tests) | `on` |
 | `STATS_TZ` | Zeitzone der Kennzahlen auf der Startseite | `Europe/Berlin` |
@@ -235,11 +236,11 @@ Alle Werte stehen in `.env` (Vorlage `.env.example`). Firmendaten und Eingangs-E
 ./deploy.sh                          # installieren bzw. aktualisieren (git pull, Build, Neustart)
 docker compose ps                    # Status aller Dienste
 docker compose logs -f backend worker
-docker compose exec backup /bin/sh /backup.sh now     # sofort sichern
+docker compose exec backend python -m app.backups create "Notiz"   # sofort sichern
 docker compose exec backend python -m app.manage reset-password admin   # Notfall
 ```
 
-**Überwachung:** Jeder Dienst hat einen Healthcheck. Der Worker gilt als gestört, wenn seit 60 Sekunden keine Runde fertig wurde (Startseite: Kachel „Automatik“). Das Backup gilt als gestört, wenn die neueste Sicherung älter als 26 Stunden ist.
+**Überwachung:** Jeder Dienst hat einen Healthcheck. Der Worker gilt als gestört, wenn seit 60 Sekunden keine Runde fertig wurde (Startseite: Kachel „Automatik“).
 
 **Checkmk:** Ist auf dem Host ein Checkmk-Agent installiert, richtet `./deploy.sh` den Local Check `monitoring/checkmk/erechnung` ein (als `/usr/lib/check_mk_agent/local/erechnung-<Projektname>`, bei jedem Update erneuert). Nach einer Service-Erkennung des Hosts erscheinen:
 
@@ -252,13 +253,26 @@ docker compose exec backend python -m app.manage reset-password admin   # Notfal
 
 Schwellen in `.env`: `CHECKMK_BACKUP_WARN_HOURS`, `CHECKMK_BACKUP_CRIT_HOURS`, `CHECKMK_INBOX_STALE_MINUTES`. Von Hand testen: `sudo /usr/lib/check_mk_agent/local/erechnung-<Projektname>`.
 
-**Sicherung:** täglich `pg_dump` nach `BACKUP_HOST_DIR`; zusätzlich auf ein anderes System kopieren. Die Eingangsordner gehören in die normale Dateisicherung.
+**Sicherung:** Verwaltung → Sicherung. Der Worker sichert täglich ab der eingestellten Uhrzeit und behält die neuesten *n* automatischen Sicherungen; manuelle und hochgeladene bleiben. Format: ZIP mit `manifest.json`, `tables/<tabelle>.jsonl` und `blobs/` (PDF/XML). Den Ordner `BACKUP_HOST_DIR` zusätzlich auf ein anderes System kopieren; die Eingangsordner gehören in die normale Dateisicherung.
 
-**Wiederherstellung:**
+**Wiederherstellung:** „Wiederherstellen …“ an einer Sicherung. Je Bereich *nicht übernehmen*, *alles* (ersetzt den Bereich, entfernt Einträge, die nicht in der Sicherung sind) oder *auswählen* (nur die gewählten Einträge, nichts wird entfernt):
+
+| Bereich | Zuordnung | Hinweis |
+|---|---|---|
+| Rechnungen (Archiv) | ID + Rechnungsnummer/Zeitpunkt | Auswahl auch nach Zeitraum; wurde die ID inzwischen neu vergeben, kommt die Rechnung unter neuer ID dazu |
+| Prüfliste | ID | |
+| Kunden | Suchschlüssel | |
+| Firmen | Firmen-ID | samt Feldverknüpfungen; USt-ID-Konflikt mit einer anderen Firma bricht ab |
+| Benutzer | Benutzername | aktuelle Passwörter bleiben standardmäßig erhalten; es muss ein aktiver Admin übrig bleiben |
+| Einstellungen | Schlüssel | SAP-Eingang, PDF-Eingang, Kundenstamm-Import |
+
+Erst **Vorschau** (ändert nichts), dann bestätigen. Alles läuft in einer Transaktion; vor jeder Wiederherstellung wird der aktuelle Stand gesichert („vor Wiederherstellung“). Das Protokoll wird nie überschrieben, die Wiederherstellung selbst wird protokolliert. Kommandozeile: `docker compose exec backend python -m app.backups create|list|restore <datei>`.
+
+Alte `pg_dump`-Dateien (bis 0.4) lassen sich weiterhin einspielen:
 
 ```bash
 docker compose stop backend worker
-docker compose exec backup pg_restore --clean --if-exists --no-owner -d erechnung /backups/<datei>.dump
+docker compose exec -T db pg_restore --clean --if-exists --no-owner -U erechnung -d erechnung < backups/<datei>.dump
 docker compose start backend worker
 ```
 

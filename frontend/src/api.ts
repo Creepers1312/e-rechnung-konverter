@@ -1,5 +1,10 @@
 import type {
   AdminSettings,
+  BackupConfig,
+  BackupContents,
+  BackupStatus,
+  RestorePlan,
+  RestoreRequest,
   AuditEntry,
   CurrentUser,
   CustomerImportInfo,
@@ -316,4 +321,56 @@ export async function saveFieldLink(link: FieldLinkIn): Promise<FieldLink> {
 
 export async function deleteFieldLink(id: number): Promise<void> {
   await check(await apiFetch(`/api/field-links/${id}`, { method: "DELETE" }));
+}
+
+// --- backups (admin) ---
+
+export async function listBackups(): Promise<BackupStatus> {
+  return (await check(await apiFetch("/api/backups"))).json();
+}
+
+export async function saveBackupConfig(config: BackupConfig): Promise<BackupConfig> {
+  const res = await apiFetch("/api/backups/config", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(config),
+  });
+  return (await check(res)).json();
+}
+
+export async function createBackup(note: string): Promise<string> {
+  const res = await apiFetch("/api/backups", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ note }),
+  });
+  return (await (await check(res)).json()).filename;
+}
+
+export async function uploadBackup(file: File): Promise<string> {
+  const form = new FormData();
+  form.append("file", file);
+  const res = await apiFetch("/api/backups/upload", { method: "POST", body: form });
+  return (await (await check(res)).json()).filename;
+}
+
+export async function backupContents(filename: string): Promise<BackupContents> {
+  return (await check(await apiFetch(`/api/backups/${encodeURIComponent(filename)}/contents`))).json();
+}
+
+export async function restoreBackup(filename: string, req: RestoreRequest): Promise<RestorePlan> {
+  const res = await apiFetch(`/api/backups/${encodeURIComponent(filename)}/restore`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(req),
+  });
+  return (await check(res)).json();
+}
+
+export async function deleteBackup(filename: string): Promise<void> {
+  await check(await apiFetch(`/api/backups/${encodeURIComponent(filename)}`, { method: "DELETE" }));
+}
+
+export function backupDownloadUrl(filename: string): string {
+  return `/api/backups/${encodeURIComponent(filename)}/download`;
 }

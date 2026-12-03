@@ -20,9 +20,10 @@ from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
-from . import customers, review
+from . import __version__, customers, review
 from .admin import router as admin_router
 from .auth import bootstrap_admin, current_user
+from .backups_api import router as backups_router
 from .companies_api import router as companies_router
 from .company import Company
 from .convert import EInvoice, NotExportable, check_xml, convert
@@ -50,8 +51,9 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     yield
 
 
-app = FastAPI(title="E-Rechnung Konverter", version="0.4.0", lifespan=lifespan)
+app = FastAPI(title="E-Rechnung Konverter", version=__version__, lifespan=lifespan)
 app.include_router(admin_router)
+app.include_router(backups_router)
 app.include_router(stats_router)
 app.include_router(docs_router)
 app.include_router(companies_router)

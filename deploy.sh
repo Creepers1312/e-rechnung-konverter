@@ -137,7 +137,11 @@ if [ -f .env ]; then
   PROJECT=$(env_get COMPOSE_PROJECT_NAME); PROJECT=${PROJECT:-erechnung}
   ok "Projekt: $PROJECT (Einstellungen aus .env bleiben erhalten)"
 
-  if [ -n "$(compose ps -q backup 2>/dev/null)" ]; then
+  # Sicherung vor dem Update: in der App (ab 0.5) bzw. über den früheren pg_dump-Container
+  if [ -n "$(compose ps -q backend 2>/dev/null)" ] && compose exec -T backend python -c "import app.backups" >/dev/null 2>&1; then
+    if compose exec -T backend python -m app.backups create "vor Update" >/dev/null; then ok "Datenbank vor dem Update gesichert"
+    else warn "Sicherung vor dem Update fehlgeschlagen – bitte prüfen (docker compose logs backend)"; fi
+  elif [ -n "$(compose ps -q backup 2>/dev/null)" ]; then
     if compose exec -T backup /bin/sh /backup.sh now; then ok "Datenbank vor dem Update gesichert"
     else warn "Sicherung vor dem Update fehlgeschlagen – bitte prüfen (docker compose logs backup)"; fi
   fi
@@ -236,11 +240,15 @@ else
   mkdir -p "$idoc"/{inbox,outbox,processed,error} "$pdfdir"/{inbox,outbox,processed,error} \
     "$stamm"/{inbox,outbox,processed,error} "$backups"
   $SUDO chown -R 10001 "$idoc" "$pdfdir" "$stamm"
-  chmod 700 "$backups"
   ok ".env angelegt (Passwörter zufällig erzeugt, Datei nur für den Besitzer lesbar)"
   ok "Ordner: IDocs in $idoc, PDFs in $pdfdir, Kundenstamm in $stamm, Sicherungen in $backups"
   trap - EXIT  # .env is complete from here on
 fi
+
+# Sicherungsordner: Backend und Worker (UID 10001) schreiben die Sicherungen selbst
+backups=$(env_get BACKUP_HOST_DIR); backups=${backups:-./backups}
+mkdir -p "$backups" 2>/dev/null || $SUDO mkdir -p "$backups"
+$SUDO chown -R 10001 "$backups" && $SUDO chmod 700 "$backups" || warn "Rechte für $backups konnten nicht gesetzt werden."
 
 # Initial admin password not shown yet (e.g. the first start failed)? Show it after this run.
 ADMIN_PW=$(env_get ADMIN_PASSWORD)
@@ -377,6 +385,6 @@ echo
 echo "  SAP-IDocs:    $(env_get IDOC_HOST_DIR)/inbox"
 echo "  PDF-Eingang:  $(env_get PDF_HOST_DIR)/inbox   (Scanner/Netzlaufwerk hier ablegen lassen)"
 echo "  Kundenstamm:  $(env_get STAMMDATEN_HOST_DIR)/inbox   (CSV-Export der SAP-Query, täglich)"
-echo "  Sicherungen:  $(env_get BACKUP_HOST_DIR) (täglich $(env_get BACKUP_TIME) UTC, $(env_get BACKUP_KEEP_DAYS) Tage)"
+echo "  Sicherungen:  $(env_get BACKUP_HOST_DIR)   (Zeitplan, Wiederherstellung: Verwaltung → Sicherung)"
 echo "  Update:       ./deploy.sh"
 echo "  Status/Logs:  docker compose ps   ·   docker compose logs -f backend worker"

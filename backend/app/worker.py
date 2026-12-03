@@ -36,7 +36,7 @@ from pathlib import Path
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from . import customer_import, customers, review
+from . import backups, customer_import, customers, review
 from .convert import NotExportable, convert
 from .db import archive, get_engine, get_setting, put_setting
 from .erp.sap_ecc_idoc import SapEccIdocFolderAdapter
@@ -348,6 +348,11 @@ def main() -> None:
             heartbeat.touch()  # also while disabled: the worker itself is healthy
         except Exception:  # e.g. database briefly unreachable: retry next round
             log.exception("round failed")
+        try:
+            with make_session() as session:
+                backups.run_scheduled(session)  # daily backup once its time has passed
+        except Exception:
+            log.exception("scheduled backup failed")
         # sleep in short steps and keep the heartbeat fresh, so long intervals
         # (up to an hour) do not make the Docker health check fail
         deadline = time.monotonic() + interval

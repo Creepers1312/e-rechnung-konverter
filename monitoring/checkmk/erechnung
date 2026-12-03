@@ -7,7 +7,7 @@
 #
 #   E-Rechnung App        web UI -> API answers (/api/health through the frontend container)
 #   E-Rechnung Container  every Compose service runs and is healthy (incl. worker heartbeat)
-#   E-Rechnung Backup     age and size of the newest database dump
+#   E-Rechnung Backup     age and size of the newest backup (Verwaltung → Sicherung)
 #   E-Rechnung Eingang    files in error/ folders, files stuck in inbox/
 #
 # Thresholds can be set in .env (defaults in brackets):
@@ -75,13 +75,14 @@ else
   out 2 Container - "docker compose nicht erreichbar (Docker-Dienst läuft? .env vorhanden?)"
 fi
 
-# --- Backup: newest dump on the host ------------------------------------------
+# --- Backup: newest backup on the host (app backups, else old pg_dump files) ---
 backup_dir=$(setting BACKUP_HOST_DIR ./backups)
 warn_h=$(setting CHECKMK_BACKUP_WARN_HOURS 26)
 crit_h=$(setting CHECKMK_BACKUP_CRIT_HOURS 50)
-mapfile -t dumps < <(ls -1t "$backup_dir"/erechnung-*.dump 2>/dev/null)
+mapfile -t dumps < <(ls -1t "$backup_dir"/erechnung_*.zip 2>/dev/null)
+[ "${#dumps[@]}" -gt 0 ] || mapfile -t dumps < <(ls -1t "$backup_dir"/erechnung-*.dump 2>/dev/null)
 if [ "${#dumps[@]}" -eq 0 ]; then
-  out 2 Backup - "keine Sicherung in $backup_dir (docker compose logs backup)"
+  out 2 Backup - "keine Sicherung in $backup_dir (Verwaltung → Sicherung, docker compose logs worker)"
 else
   newest=${dumps[0]}
   read -r mtime size < <(stat -c '%Y %s' "$newest")
