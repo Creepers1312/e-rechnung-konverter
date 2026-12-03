@@ -14,19 +14,19 @@ from __future__ import annotations
 
 import os
 import re
-from typing import Literal
 
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from .company import Company, load_company
 from .db import get_setting
+from .export.formats import PROFILES, Profile
 from .model import Invoice
 
 
 class IdocSettings(BaseModel):
     enabled: bool = True
-    profile: Literal["zugferd", "xrechnung"] = "zugferd"
+    profile: Profile = "zugferd"
     interval_seconds: int = Field(10, ge=5, le=3600)
 
 
@@ -114,7 +114,7 @@ def company_for_invoice(invoice: Invoice, companies: list[Company]) -> Company:
 
 def idoc_defaults_from_env() -> IdocSettings:
     return IdocSettings(
-        profile="xrechnung" if os.environ.get("IDOC_PROFILE") == "xrechnung" else "zugferd",
+        profile=env if (env := os.environ.get("IDOC_PROFILE", "")) in PROFILES else "zugferd",  # type: ignore[arg-type]
         interval_seconds=max(5, int(float(os.environ.get("IDOC_INTERVAL", "10")))),
     )
 
@@ -126,7 +126,7 @@ def get_idoc_settings(session: Session) -> IdocSettings:
 
 class PdfInboxSettings(BaseModel):
     enabled: bool = True
-    profile: Literal["zugferd", "xrechnung"] = "zugferd"
+    profile: Profile = "zugferd"
     # True: invoices without errors are converted right away; False: every PDF goes to "Zu prüfen"
     auto_export: bool = True
     # True: every PDF goes through text recognition (scanner inbox whose own text layer is poor)

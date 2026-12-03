@@ -1,4 +1,5 @@
 import { downloadZip, exportInvoice, extractPdf, importIdoc, validateInvoice } from "./api";
+import { PROFILE_LABEL } from "./types";
 import type { Invoice, Profile, StatedTotals } from "./types";
 import { describe, download, eur, isIdoc } from "./util";
 
@@ -111,7 +112,7 @@ export function BatchList({
     <section className="batch">
       <div className="batch-head">
         <h2>
-          Stapel: {items.length} Dateien → {profile === "xrechnung" ? "XRechnung" : "ZUGFeRD"}
+          Stapel: {items.length} Dateien → {PROFILE_LABEL[profile]}
         </h2>
         <span className="hint">
           {done.length} erzeugt · {review} zu prüfen · {failed} Fehler

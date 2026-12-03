@@ -1,8 +1,9 @@
-"""Official business-rule validation of the generated CII XML (Schematron).
+"""Official business-rule validation of the generated XML (Schematron).
 
 Runs the compiled XSLT rule sets in `app/data/schematron/` with Saxon
-(`saxonche`, XSLT 3.0): EN 16931 for both profiles, plus the KoSIT XRechnung
-rules for XRechnung. This is the same check the KoSIT validator performs.
+(`saxonche`, XSLT 3.0): EN 16931 (CII) for ZUGFeRD, plus the KoSIT XRechnung
+rules for XRechnung – the same check the KoSIT validator performs. EHF (UBL)
+gets EN 16931 (UBL) plus the Peppol BIS Billing 3.0 rules.
 
 The result is turned into `Issue`s: `fatal`/`error` asserts block the export,
 `warning`/`information` are shown but do not block. If the check itself cannot
@@ -22,7 +23,7 @@ from typing import Any
 
 from lxml import etree
 
-from .export.cii import Profile
+from .export.formats import Profile
 from .validation import Issue
 
 log = logging.getLogger(__name__)
@@ -31,10 +32,13 @@ RULES_DIR = Path(__file__).parent / "data" / "schematron"
 RULE_SETS: dict[str, Path] = {
     "EN 16931": RULES_DIR / "EN16931-CII-validation.xslt",
     "XRechnung": RULES_DIR / "XRechnung-CII-validation.xsl",
+    "EN 16931 (UBL)": RULES_DIR / "EN16931-UBL-validation.xslt",
+    "Peppol BIS 3": RULES_DIR / "PEPPOL-EN16931-UBL.xslt",
 }
 PROFILE_RULE_SETS: dict[Profile, tuple[str, ...]] = {
     "zugferd": ("EN 16931",),
     "xrechnung": ("EN 16931", "XRechnung"),
+    "ehf": ("EN 16931 (UBL)", "Peppol BIS 3"),
 }
 
 SVRL = "http://purl.oclc.org/dsdl/svrl"
@@ -113,7 +117,7 @@ def parse_svrl(svrl: bytes, rule_set: str) -> list[Issue]:
 
 
 def check(xml: bytes, profile: Profile) -> list[Issue]:
-    """All Schematron findings for the CII XML of the given profile."""
+    """All Schematron findings for the XML of the given profile."""
     issues: list[Issue] = []
     for name in PROFILE_RULE_SETS[profile]:
         try:

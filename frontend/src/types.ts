@@ -1,6 +1,8 @@
 // Mirrors backend/app/model.py. Decimals travel as strings, dates as "YYYY-MM-DD".
 
-export type Profile = "zugferd" | "xrechnung";
+export type Profile = "zugferd" | "xrechnung" | "ehf";
+export const PROFILES: Profile[] = ["zugferd", "xrechnung", "ehf"];
+export const PROFILE_LABEL: Record<Profile, string> = { zugferd: "ZUGFeRD", xrechnung: "XRechnung", ehf: "EHF" };
 export type VatCategory = "S" | "Z" | "E" | "AE" | "K" | "G";
 
 export interface Address {
@@ -119,6 +121,7 @@ export interface ArchivedDocument {
   source_name: string;
   profile: Profile;
   invoice_number: string;
+  seller_name: string;
   buyer_name: string;
   grand_total: string;
   currency: string;
@@ -195,6 +198,7 @@ export interface DocumentFilter {
   date_to?: string;
   profile?: Profile | "";
   source?: "pdf" | "idoc" | "manual" | "";
+  seller?: string;
   offset?: number;
   limit?: number;
 }

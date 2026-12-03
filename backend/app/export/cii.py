@@ -9,6 +9,7 @@ Element order follows the CII XSD — do not reorder casually.
 
 from __future__ import annotations
 
+import re
 from datetime import date
 from decimal import Decimal
 from typing import Literal
@@ -17,12 +18,23 @@ from lxml import etree
 
 from ..model import Address, Invoice, Party, compute_totals
 
-Profile = Literal["zugferd", "xrechnung"]
+CiiProfile = Literal["zugferd", "xrechnung"]
 
-GUIDELINE_IDS: dict[Profile, str] = {
+GUIDELINE_IDS: dict[CiiProfile, str] = {
     "zugferd": "urn:cen.eu:en16931:2017",
     "xrechnung": "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0",
 }
+
+# "0192:987654321": an electronic address with an EAS scheme code (Peppol participant ID)
+PEPPOL_ID = re.compile(r"^(\d{4}):(\S+)$")
+
+
+def electronic_address(value: str) -> tuple[str, str]:
+    """(scheme, identifier) of BT-34/BT-49: an EAS code if given as "NNNN:id", else e-mail (EM)."""
+    value = value.strip()
+    m = PEPPOL_ID.match(value)
+    return (m.group(1), m.group(2)) if m else ("EM", value)
+
 
 BUSINESS_PROCESS_ID = "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0"
 
@@ -75,7 +87,8 @@ def _party(parent: etree._Element, tag: str, party: Party, *, with_contact: bool
             _sub(_sub(contact, "ram:EmailURIUniversalCommunication"), "ram:URIID", c.email)
     _address(el, party.address)
     if party.electronic_address:
-        _sub(_sub(el, "ram:URIUniversalCommunication"), "ram:URIID", party.electronic_address, schemeID="EM")
+        scheme, value = electronic_address(party.electronic_address)
+        _sub(_sub(el, "ram:URIUniversalCommunication"), "ram:URIID", value, schemeID=scheme)
     if party.vat_id:
         _sub(_sub(el, "ram:SpecifiedTaxRegistration"), "ram:ID", party.vat_id, schemeID="VA")
     if party.tax_number:
@@ -104,7 +117,7 @@ EXEMPTION_REASONS = {
 }
 
 
-def build_cii(invoice: Invoice, profile: Profile = "zugferd") -> bytes:
+def build_cii(invoice: Invoice, profile: CiiProfile = "zugferd") -> bytes:
     totals = compute_totals(invoice)
     cur = invoice.currency
 

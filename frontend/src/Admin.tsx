@@ -222,6 +222,7 @@ function SettingsPanel() {
             <select value={idoc.profile} onChange={(e) => update("idoc.profile", e.target.value)}>
               <option value="zugferd">ZUGFeRD (PDF)</option>
               <option value="xrechnung">XRechnung (XML)</option>
+              <option value="ehf">EHF / Peppol BIS 3 (XML)</option>
             </select>
           </label>
           <label className="field">
@@ -273,6 +274,7 @@ function SettingsPanel() {
             <select value={settings.pdf_inbox.profile} onChange={(e) => update("pdf_inbox.profile", e.target.value)}>
               <option value="zugferd">ZUGFeRD (PDF)</option>
               <option value="xrechnung">XRechnung (XML)</option>
+              <option value="ehf">EHF / Peppol BIS 3 (XML)</option>
             </select>
           </label>
         </div>

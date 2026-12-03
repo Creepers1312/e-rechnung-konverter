@@ -57,6 +57,7 @@ DESCRIPTIONS: dict[str, str] = {
     ),
     "export_zugferd": "ZUGFeRD-PDF erzeugen und archivieren (nur wenn gültig, sonst 422).",
     "export_xrechnung": "XRechnung-XML erzeugen und archivieren (nur wenn gültig, sonst 422).",
+    "export_ehf": "EHF-XML (Peppol BIS Billing 3.0, UBL) erzeugen und archivieren (nur wenn gültig, sonst 422).",
     "search_customers": "Käufer-Adressbuch durchsuchen (Name, Kundennummer).",
     "documents": "Archiv durchsuchen: Text, Zeitraum, Format, Quelle, Blättern.",
     "download_document": "Archivierte E-Rechnung herunterladen.",

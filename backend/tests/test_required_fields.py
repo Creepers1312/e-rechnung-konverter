@@ -61,10 +61,12 @@ VARIANTS: dict[str, Callable[[Invoice], None]] = {
 }
 
 
-@pytest.mark.parametrize("profile", ["zugferd", "xrechnung"])
+@pytest.mark.parametrize("profile", ["zugferd", "xrechnung", "ehf"])
 @pytest.mark.parametrize("variant", VARIANTS)
 def test_star_means_error_when_empty(invoice: Invoice, variant: str, profile: str) -> None:
     VARIANTS[variant](invoice)
+    if profile == "ehf":
+        invoice.buyer.electronic_address = "0192:987654325"  # Peppol ID instead of an e-mail
     if variant == "export_without_postcode" and profile == "xrechnung":
         invoice.buyer.address.postcode = "10101"  # XRechnung always needs one
     assert [i for i in validate(invoice, profile) if i.severity == "error"] == []  # type: ignore[arg-type]

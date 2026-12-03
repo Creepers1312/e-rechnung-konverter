@@ -2,7 +2,7 @@
 
 Release only after every check passed: business rules on the model
 (`validation.py`), then the generated XML against the XSD and the official
-Schematron rules (`schematron.py`); for ZUGFeRD the PDF is converted to
+Schematron rules (`schematron.py`; CII for ZUGFeRD/XRechnung, UBL for EHF); for ZUGFeRD the PDF is converted to
 PDF/A-3 and the finished file is checked with veraPDF (`pdfa.py`).
 """
 
@@ -12,9 +12,9 @@ import logging
 from dataclasses import dataclass
 
 from . import pdfa, schematron
-from .export.cii import Profile, build_cii
+from .export.formats import Profile, build_xml, check_xsd
 from .export.pdf_render import render_invoice_pdf
-from .export.zugferd import build_zugferd, check_xsd
+from .export.zugferd import build_zugferd
 from .model import Invoice
 from .validation import Issue, validate
 
@@ -41,7 +41,7 @@ def safe_filename(invoice: Invoice, ext: str) -> str:
 
 def check_xml(xml: bytes, profile: Profile) -> list[Issue]:
     """XSD first (Schematron assumes a well-formed structure), then the official rules."""
-    xsd_error = check_xsd(xml)
+    xsd_error = check_xsd(xml, profile)
     if xsd_error:
         return [Issue(code="XSD", field="", message=f"Schema-Fehler: {xsd_error}")]
     return schematron.check(xml, profile)
@@ -52,11 +52,11 @@ def convert(invoice: Invoice, profile: Profile, source_pdf: bytes | None = None)
     errors = [i for i in validate(invoice, profile) if i.severity == "error"]
     if errors:
         raise NotExportable(errors)
-    xml = build_cii(invoice, profile)
+    xml = build_xml(invoice, profile)
     errors = [i for i in check_xml(xml, profile) if i.severity == "error"]
     if errors:
         raise NotExportable(errors)
-    if profile == "xrechnung":
+    if profile in ("xrechnung", "ehf"):
         return EInvoice(safe_filename(invoice, "xml"), "application/xml", xml)
     return EInvoice(safe_filename(invoice, "pdf"), "application/pdf", _zugferd(invoice, xml, source_pdf))
 
