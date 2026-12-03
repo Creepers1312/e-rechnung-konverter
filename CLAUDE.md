@@ -45,7 +45,8 @@ comments and identifiers are English.
    Network `data` is internal: worker, db, backup and ocr have no internet. The
    IDoc, PDF and customer-master (`stammdaten`) inbox folders are mounted into worker (processing) and backend
    (admin status/retry).
-   `deploy.sh` installs/updates; overlays in `deploy/` (Caddy HTTPS, existing
+   `deploy.sh` installs/updates (and installs the Checkmk local check
+   `monitoring/checkmk/erechnung` when a Checkmk agent is present); overlays in `deploy/` (Caddy HTTPS, existing
    Docker proxy) are selected via `COMPOSE_FILE` in `.env`. Everything is
    namespaced by `COMPOSE_PROJECT_NAME` – never hard-code container, network,
    volume or image names (other stacks may share the host).
@@ -62,6 +63,9 @@ comments and identifiers are English.
    After any change in `export/cii.py` run `tests/test_schematron.py`; CII element
    order follows the XSD. When the official rules catch something new, also add a
    German pre-check with a `field` in `validation.py` so the form can mark it.
+   Mandatory fields ("*" in the form) come from `validation.required_fields`
+   (returned by `/api/validate`); a new "field empty" error there must be added
+   to it – `tests/test_required_fields.py` checks both directions.
 9. **Every endpoint is behind login** (`app/auth.py`): `current_user` for
    normal work, `require_admin` for users/settings/audit (`app/admin.py`).
    New endpoints must take one of these dependencies; only `/api/health` and
