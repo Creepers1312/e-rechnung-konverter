@@ -50,7 +50,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     yield
 
 
-app = FastAPI(title="E-Rechnung Konverter", version="0.3.0", lifespan=lifespan)
+app = FastAPI(title="E-Rechnung Konverter", version="0.4.0", lifespan=lifespan)
 app.include_router(admin_router)
 app.include_router(stats_router)
 app.include_router(docs_router)
